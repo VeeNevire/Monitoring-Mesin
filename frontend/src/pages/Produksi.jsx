@@ -8,6 +8,7 @@ import { getMesin, getProducts, getProduksi, getRingkasan, getShifts, postProduk
 import KepalaHalaman from '../components/KepalaHalaman';
 import GrafikProduksiVsTarget from '../components/GrafikProduksiVsTarget';
 import Kartu from '../components/Kartu';
+import Modal from '../components/Modal';
 import StatusData from '../components/StatusData';
 import { Bidang, kolom, kolomKecil, tombolUtama } from '../components/Form';
 import { angka, persen } from '../utils/oee';
@@ -16,10 +17,11 @@ import { shiftSekarang, tanggalPendek } from '../utils/waktu';
 const hariIni = () => dayjs().format('YYYY-MM-DD');
 
 export default function Produksi() {
-  const { peran } = useOutletContext() ?? {};
+  const { peran, segarkanShell } = useOutletContext() ?? {};
   const [filter, setFilter] = useState({ tanggal: hariIni(), shift: '', mesin_id: '' });
   const [daftarProduk, setDaftarProduk] = useState([]);
   const [daftarShift, setDaftarShift] = useState([]);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const ubahFilter = (k) => (e) => setFilter((f) => ({ ...f, [k]: e.target.value }));
 
@@ -30,13 +32,14 @@ export default function Produksi() {
 
   const muatLog = useCallback(() => getProduksi(filter), [filter]);
   const muatRingkasan = useCallback(() => getRingkasan(filter.tanggal, filter.mesin_id), [filter.tanggal, filter.mesin_id]);
-  const log = usePolling(muatLog, null);
-  const ringkasan = usePolling(muatRingkasan, null);
+  const log = usePolling(muatLog, 8000);
+  const ringkasan = usePolling(muatRingkasan, 8000);
   const mesin = usePolling(getMesin, null);
 
   const setelahSimpan = () => {
     log.reload();
     ringkasan.reload();
+    segarkanShell?.();
   };
 
   const verifikasi = async (id, status) => {
@@ -44,6 +47,8 @@ export default function Produksi() {
       await verifyProduksi(id, { status, notes: `Diverifikasi oleh ${peran || 'Supervisor'}` });
       toast.success(`Catatan produksi berhasil di-${status.toLowerCase()}`);
       log.reload();
+      ringkasan.reload();
+      segarkanShell?.();
     } catch (err) {
       toast.error('Gagal memverifikasi', { description: err.message });
     }
@@ -73,10 +78,14 @@ export default function Produksi() {
             </option>
           ))}
         </select>
+        <button type="button" onClick={() => setModalBuka(true)} className={`${tombolUtama} ml-auto`}>
+          <Plus className="size-4" aria-hidden="true" />
+          Catat Produksi
+        </button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-12">
           <GrafikProduksiVsTarget
             index={0}
             data={ringkasan.data}
@@ -86,18 +95,27 @@ export default function Produksi() {
             onCobaLagi={ringkasan.reload}
           />
         </div>
-        <div className="lg:col-span-4">
-          <FormProduksi
-            daftarMesin={mesin.data}
-            daftarProduk={daftarProduk}
-            daftarShift={daftarShift}
-            onTersimpan={setelahSimpan}
-          />
-        </div>
         <div className="lg:col-span-12">
           <TabelLog log={log} peran={peran} onVerifikasi={verifikasi} />
         </div>
       </div>
+
+      <Modal
+        buka={modalBuka}
+        onTutup={() => setModalBuka(false)}
+        judul="Catat Hasil Produksi"
+        deskripsi="Input data produksi aktual dan reject per mesin dan produk."
+      >
+        <FormProduksi
+          daftarMesin={mesin.data}
+          daftarProduk={daftarProduk}
+          daftarShift={daftarShift}
+          onTersimpan={() => {
+            setModalBuka(false);
+            setelahSimpan();
+          }}
+        />
+      </Modal>
     </>
   );
 }
@@ -175,8 +193,7 @@ function FormProduksi({ daftarMesin, daftarProduk = [], daftarShift = [], onTers
   const totalKalkulasi = (Number(form.good_quantity) || 0) + (Number(form.reject_quantity) || 0);
 
   return (
-    <Kartu index={1} judul="Catat hasil produksi" keterangan="Input data produksi per mesin dan produk.">
-      <form onSubmit={kirim} noValidate className="grid grid-cols-2 gap-3.5">
+    <form onSubmit={kirim} noValidate className="grid grid-cols-2 gap-3.5">
         <Bidang label="Mesin" id="p-mesin" salah={salah.mesin_id} className="col-span-2">
           <select id="p-mesin" value={form.mesin_id} onChange={ubah('mesin_id')} className={kolom}>
             <option value="">{daftarMesin ? 'Pilih mesin' : 'Memuat…'}</option>
@@ -260,7 +277,6 @@ function FormProduksi({ daftarMesin, daftarProduk = [], daftarShift = [], onTers
           {menyimpan ? 'Menyimpan ke API…' : 'Simpan Catatan Produksi'}
         </button>
       </form>
-    </Kartu>
   );
 }
 

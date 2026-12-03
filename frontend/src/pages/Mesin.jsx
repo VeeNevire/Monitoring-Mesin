@@ -12,11 +12,12 @@ import TabelDowntime from '../components/TabelDowntime';
 import Kartu from '../components/Kartu';
 import BadgeStatus from '../components/BadgeStatus';
 import StatusData from '../components/StatusData';
+import TombolStatusMesin from '../components/TombolStatusMesin';
 import { Bidang, kolom, tombolGaris, tombolUtama } from '../components/Form';
 import { isMesinBerhenti, isMesinJalan, isMesinMaintenance } from '../components/andon';
 import { shiftSekarang } from '../utils/waktu';
 
-const INTERVAL = 15000;
+const INTERVAL = 10000;
 const sekarang = () => dayjs().format('YYYY-MM-DDTHH:mm:ss');
 
 export default function Mesin() {
@@ -223,30 +224,7 @@ function DetailMesin({ mesin, peran, onBerubah }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {jalan && (
-            <button type="button" disabled={sibuk} onClick={() => ubahStatus('MAINTENANCE')} className={tombolGaris}>
-              <Wrench className="size-3.5" aria-hidden="true" />
-              Mulai maintenance
-            </button>
-          )}
-          {maintenance && (
-            <button type="button" disabled={sibuk} onClick={() => ubahStatus('RUNNING')} className={tombolGaris}>
-              <Play className="size-3.5" aria-hidden="true" />
-              Selesai maintenance (RUNNING)
-            </button>
-          )}
-          {mesin.status === 'IDLE' && (
-            <button type="button" disabled={sibuk} onClick={() => ubahStatus('RUNNING')} className={tombolGaris}>
-              <Play className="size-3.5" aria-hidden="true" />
-              Jalankan Mesin (RUNNING)
-            </button>
-          )}
-          {jalan && (
-            <button type="button" disabled={sibuk} onClick={() => ubahStatus('IDLE')} className={tombolGaris}>
-              <Pause className="size-3.5" aria-hidden="true" />
-              Set Idle
-            </button>
-          )}
+          <TombolStatusMesin mesin={mesin} onBerhasil={onBerubah} />
         </div>
       </div>
 

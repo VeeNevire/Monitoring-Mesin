@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import usePolling from '../hooks/usePolling';
-import { getDowntime, getMesin } from '../services/api';
+import { getDowntime, getMesin, getProduksi } from '../services/api';
 import Sidebar from './layout/Sidebar';
 import StatusLini from './layout/StatusLini';
 import MenuNotifikasi from './layout/MenuNotifikasi';
@@ -14,6 +14,7 @@ import { SHIFT, shiftSekarang, tanggalPanjang } from '../utils/waktu';
 
 const KUNCI_CIUT = 'mp-sidebar-ciut';
 const muatDowntime = () => getDowntime();
+const muatProduksiPending = () => getProduksi({ status: 'PENDING', limit: 50 });
 
 function bacaCiut() {
   try {
@@ -43,15 +44,18 @@ export default function LayoutDashboard() {
     }
   }, [token, navigate]);
 
-  // Data bersama untuk sidebar (papan andon), status lini, dan pemberitahuan.
-  const mesin = usePolling(getMesin, 15000);
-  const downtime = usePolling(muatDowntime, 15000);
+  // Data bersama untuk sidebar (papan andon), status mesin, dan pemberitahuan (update senyap realtime).
+  const mesin = usePolling(getMesin, 10000);
+  const downtime = usePolling(muatDowntime, 10000);
+  const produksiPending = usePolling(muatProduksiPending, 10000);
   const { reload: muatMesin } = mesin;
   const { reload: muatDt } = downtime;
+  const { reload: muatPending } = produksiPending;
   const segarkan = useCallback(() => {
     muatMesin();
     muatDt();
-  }, [muatMesin, muatDt]);
+    muatPending();
+  }, [muatMesin, muatDt, muatPending]);
 
   const menuAktif = MENU.find((m) => (m.ke === '/dashboard' ? lokasi.pathname === m.ke : lokasi.pathname.startsWith(m.ke)));
 
@@ -80,7 +84,7 @@ export default function LayoutDashboard() {
   return (
     <div className="min-h-svh bg-permukaan text-tinta">
       <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-garis bg-putih py-5 transition-[width] duration-300 ease-out lg:block ${ciut ? 'w-[76px] px-3' : 'w-64 px-4'}`}>
-        <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} ciut={ciut} peran={roleCode} onCiut={ubahCiut} onKeluar={keluar} />
+        <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} pendingProduksiCount={(produksiPending.data ?? []).length} ciut={ciut} peran={roleCode} onCiut={ubahCiut} onKeluar={keluar} />
       </aside>
 
       <AnimatePresence>
@@ -99,7 +103,7 @@ export default function LayoutDashboard() {
               <button type="button" aria-label="Tutup menu" onClick={() => setLaci(false)} className="absolute right-4 top-6 z-10 rounded-lg p-1.5 text-tinta-2 hover:bg-permukaan">
                 <X className="size-4" aria-hidden="true" />
               </button>
-              <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} peran={roleCode} idBilah="bilah-laci" onPilih={() => setLaci(false)} onKeluar={keluar} />
+              <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} pendingProduksiCount={(produksiPending.data ?? []).length} peran={roleCode} idBilah="bilah-laci" onPilih={() => setLaci(false)} onKeluar={keluar} />
             </motion.aside>
           </>
         )}
@@ -119,7 +123,7 @@ export default function LayoutDashboard() {
             </div>
             <div className="ml-auto flex items-center gap-2">
               <StatusLini daftarMesin={mesin.data ?? []} />
-              <MenuNotifikasi daftarMesin={mesin.data ?? []} downtime={downtime.data ?? []} />
+              <MenuNotifikasi daftarMesin={mesin.data ?? []} downtime={downtime.data ?? []} pendingProduksi={produksiPending.data ?? []} />
               <MenuPengguna peran={peran} pengguna={pengguna} onKeluar={keluar} />
             </div>
           </div>

@@ -15,7 +15,7 @@ import { angka, persen } from '../utils/oee';
 import { isMesinJalan } from './andon';
 import { tanggalPendek, jamMenit } from '../utils/waktu';
 
-const INTERVAL = 15000;
+const INTERVAL = 10000;
 const muatDashboard = () => getDashboard();
 const muatRingkasan = () => getRingkasan(dayjs().format('YYYY-MM-DD'));
 const muatDowntime = () => getDowntime();

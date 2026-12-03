@@ -8,7 +8,7 @@ import { MENU } from './menu';
 import { STATUS_MESIN, isMesinBerhenti } from '../andon';
 
 // Sidebar putih: ubin ikon, bilah sinyal biru di menu aktif, papan andon mini per mesin.
-export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran = 'OPERATOR', onCiut, onPilih, onKeluar, idBilah = 'bilah-menu' }) {
+export default function Sidebar({ aktif, daftarMesin = [], pendingProduksiCount = 0, ciut = false, peran = 'OPERATOR', onCiut, onPilih, onKeluar, idBilah = 'bilah-menu' }) {
   const kurangiGerak = useReducedMotion();
   const berhenti = daftarMesin.filter((m) => isMesinBerhenti(m.status)).length;
 
@@ -16,9 +16,9 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran =
   const menuTersedia = MENU.filter((m) => !m.roles || m.roles.includes(peranUpper));
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {/* Merek + tombol ciutkan */}
-      <div className={`flex items-center ${ciut ? 'flex-col gap-3' : 'gap-3 pl-1'}`}>
+      <div className={`flex shrink-0 items-center ${ciut ? 'flex-col gap-3' : 'gap-3 pl-1'}`}>
         <Link to="/" aria-label="Monitoring Produksi, halaman awal" className="flex min-w-0 items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tinta">
             <Logo className="h-6 w-3.5 text-putih" />
@@ -43,12 +43,16 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran =
         )}
       </div>
 
-      {/* Menu utama */}
-      <nav aria-label="Navigasi utama" className="mt-8">
+      {/* Area scrollable: Menu utama + Papan andon mini */}
+      <div className="tanpa-scrollbar mt-6 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <nav aria-label="Navigasi utama">
         <ul className="space-y-1.5">
           {menuTersedia.map(({ key, ke, label, ikon: Ikon }) => {
             const dipilih = aktif === key;
-            const lencana = key === 'mesin' && berhenti > 0 ? berhenti : 0;
+            const lencanaMesin = key === 'mesin' && berhenti > 0 ? berhenti : 0;
+            const lencanaProduksi = key === 'produksi' && pendingProduksiCount > 0 ? pendingProduksiCount : 0;
+            const lencana = lencanaMesin || lencanaProduksi;
+            const warnaLencana = lencanaMesin > 0 ? 'bg-andon-merah text-andon-merah' : 'bg-sinyal text-sinyal';
             return (
               <li key={key} className="relative">
                 <NavLink
@@ -67,12 +71,12 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran =
                     }`}
                   >
                     <Ikon className="size-[17px]" aria-hidden="true" />
-                    {ciut && lencana > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-andon-merah ring-2 ring-putih" />}
+                    {ciut && lencana > 0 && <span className={`absolute -right-1 -top-1 size-2.5 rounded-full ring-2 ring-putih ${lencanaMesin > 0 ? 'bg-andon-merah' : 'bg-sinyal'}`} />}
                   </span>
                   {!ciut && <span className="truncate">{label}</span>}
                   {!ciut && lencana > 0 && (
-                    <span className="angka ml-auto flex items-center gap-1.5 rounded-full bg-andon-merah/10 px-2 py-0.5 text-[11px] font-semibold text-andon-merah">
-                      <span className="size-1.5 rounded-full bg-andon-merah" aria-hidden="true" />
+                    <span className={`angka ml-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${lencanaMesin > 0 ? 'bg-andon-merah/10 text-andon-merah' : 'bg-sinyal/10 text-sinyal'}`}>
+                      <span className={`size-1.5 rounded-full ${warnaLencana.split(' ')[0]}`} aria-hidden="true" />
                       {lencana}
                     </span>
                   )}
@@ -93,8 +97,8 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran =
 
       {/* Papan andon mini */}
       {daftarMesin.length > 0 && (
-        <div className={`mt-8 ${ciut ? 'flex flex-col items-center gap-2' : ''}`}>
-          {!ciut && <p className="mb-2 px-1.5 text-[11.5px] font-medium text-tinta-2">Kondisi lini</p>}
+        <div className={`mt-6 ${ciut ? 'flex flex-col items-center gap-2' : ''}`}>
+          {!ciut && <p className="mb-2 px-1.5 text-[11.5px] font-medium text-tinta-2">Status mesin</p>}
           <ul className={ciut ? 'flex flex-col items-center gap-2.5' : 'space-y-0.5'}>
             {daftarMesin.map((m) => {
               const s = STATUS_MESIN[m.status] || { tingkat: 'abu', label: m.status };
@@ -126,8 +130,9 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran =
           </ul>
         </div>
       )}
+      </div>
 
-      <div className="mt-auto space-y-2 pt-6">
+      <div className="mt-auto shrink-0 space-y-2 border-t border-garis pt-4">
         {!ciut && <KartuShift />}
         <button
           type="button"

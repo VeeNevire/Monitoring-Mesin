@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { ambilToken } from '../utils/sesi';
+import { ambilToken, hapusSesi } from '../utils/sesi';
 import { sensor as mockSensor } from '../mock/data';
 
 // Konfigurasi endpoint backend-joki-machine
@@ -33,6 +33,12 @@ async function request(path, options = {}) {
   const json = await res.json().catch(() => null);
 
   if (!res.ok) {
+    if (res.status === 401 && token && !path.startsWith('/auth/login')) {
+      hapusSesi();
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
     let msg = json?.message || `Request ke ${path} gagal (status ${res.status})`;
     if (json?.errors && Array.isArray(json.errors)) {
       msg = json.errors.map((e) => (e.message || (e.field ? `${e.field} tidak valid` : JSON.stringify(e)))).join(', ');

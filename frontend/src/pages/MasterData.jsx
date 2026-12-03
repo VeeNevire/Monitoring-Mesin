@@ -5,7 +5,9 @@ import { toast } from 'sonner';
 import { useOutletContext } from 'react-router-dom';
 import KepalaHalaman from '../components/KepalaHalaman';
 import Kartu from '../components/Kartu';
+import Modal from '../components/Modal';
 import StatusData from '../components/StatusData';
+import TombolStatusMesin from '../components/TombolStatusMesin';
 import BadgeStatus from '../components/BadgeStatus';
 import { Bidang, kolom, tombolGaris, tombolUtama } from '../components/Form';
 import {
@@ -33,7 +35,7 @@ const TABS = [
 ];
 
 export default function MasterData() {
-  const { peran } = useOutletContext() ?? {};
+  const { peran, segarkanShell } = useOutletContext() ?? {};
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [tab, setTab] = useState(tabParam || 'mesin');
@@ -79,7 +81,7 @@ export default function MasterData() {
         })}
       </div>
 
-      {tab === 'mesin' && <TabMesin peran={peran} />}
+      {tab === 'mesin' && <TabMesin peran={peran} onSegarkanShell={segarkanShell} />}
       {tab === 'produk' && <TabProduk peran={peran} />}
       {tab === 'shift' && <TabShift peran={peran} />}
       {tab === 'downtime' && <TabDowntimeReason peran={peran} />}
@@ -91,11 +93,12 @@ export default function MasterData() {
 // ==========================================
 // 1. Tab Master Mesin
 // ==========================================
-function TabMesin({ peran }) {
+function TabMesin({ peran, onSegarkanShell }) {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [simpan, setSimpan] = useState(false);
   const [editItem, setEditItem] = useState(null);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const formAwal = {
     code: '',
@@ -105,8 +108,8 @@ function TabMesin({ peran }) {
   };
   const [form, setForm] = useState(formAwal);
 
-  const muat = () => {
-    setLoading(true);
+  const muat = (silent = false) => {
+    if (!silent) setLoading(true);
     getMesin({ limit: 100 })
       .then((mesinList) => {
         setList(mesinList || []);
@@ -114,7 +117,14 @@ function TabMesin({ peran }) {
       .finally(() => setLoading(false));
   };
 
-  useEffect(muat, []);
+  const segarkanMesin = () => {
+    muat(true);
+    onSegarkanShell?.();
+  };
+
+  useEffect(() => {
+    muat();
+  }, []);
 
   const kirim = async (e) => {
     e.preventDefault();
@@ -143,7 +153,8 @@ function TabMesin({ peran }) {
         toast.success('Mesin baru berhasil ditambahkan');
       }
       setForm(formAwal);
-      muat();
+      setModalBuka(false);
+      segarkanMesin();
     } catch (err) {
       toast.error('Gagal menyimpan mesin', { description: err.message });
     } finally {
@@ -159,11 +170,19 @@ function TabMesin({ peran }) {
       capacity_per_hour: String(m.capacity_per_hour || m.kapasitas_per_jam || '100'),
       status: m.status || 'IDLE',
     });
+    setModalBuka(true);
   };
 
   const batalEdit = () => {
     setEditItem(null);
     setForm(formAwal);
+    setModalBuka(false);
+  };
+
+  const bukaTambah = () => {
+    setEditItem(null);
+    setForm(formAwal);
+    setModalBuka(true);
   };
 
   const hapus = async (m) => {
@@ -181,73 +200,17 @@ function TabMesin({ peran }) {
   const isAdmin = peran === 'ADMIN';
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <>
       {canManage && (
-        <div className="lg:col-span-4">
-          <Kartu index={0} judul={editItem ? 'Edit Mesin' : 'Tambah Mesin Baru'}>
-            <form onSubmit={kirim} className="space-y-3.5">
-              <Bidang label="Kode Mesin" id="m-code">
-                <input
-                  required
-                  placeholder="Contoh: MCH-006 atau PRS-03"
-                  value={form.code}
-                  onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  className={kolom}
-                />
-              </Bidang>
-
-              <Bidang label="Nama Mesin" id="m-name">
-                <input
-                  required
-                  placeholder="Contoh: Mechanical Stamping Press 400T"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className={kolom}
-                />
-              </Bidang>
-
-              <Bidang label="Kapasitas Desain (pcs / jam)" id="m-cap">
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={form.capacity_per_hour}
-                  onChange={(e) => setForm({ ...form, capacity_per_hour: e.target.value })}
-                  className={`${kolom} angka`}
-                />
-              </Bidang>
-
-              <Bidang label="Status Operasional Awal" id="m-stat">
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className={kolom}
-                >
-                  <option value="IDLE">IDLE (Siap / Belum Berjalan)</option>
-                  <option value="RUNNING">RUNNING (Sedang Berjalan)</option>
-                  <option value="MAINTENANCE">MAINTENANCE (Pemeliharaan)</option>
-                  <option value="DOWNTIME">DOWNTIME (Berhenti Gangguan)</option>
-                </select>
-              </Bidang>
-
-              <div className="flex gap-2 pt-1">
-                {editItem && (
-                  <button type="button" onClick={batalEdit} className={`${tombolGaris} flex-1`}>
-                    Batal
-                  </button>
-                )}
-                <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
-                  <Plus className="size-4" />
-                  {simpan ? 'Menyimpan…' : editItem ? 'Simpan Perubahan' : 'Tambah Mesin'}
-                </button>
-              </div>
-            </form>
-          </Kartu>
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={bukaTambah} className={tombolUtama}>
+            <Plus className="size-4" />
+            Tambah Mesin
+          </button>
         </div>
       )}
 
-      <div className={canManage ? 'lg:col-span-8' : 'lg:col-span-12'}>
-        <Kartu index={1} judul="Daftar Mesin Pabrik" keterangan={`${list.length} mesin terdaftar di database`}>
+      <Kartu index={0} judul="Daftar Mesin Pabrik" keterangan={`${list.length} mesin terdaftar di database`}>
           <StatusData loading={loading} kosong={!list.length} pesanKosong="Belum ada mesin terdaftar.">
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full min-w-[38rem] border-collapse text-left text-kecil">
@@ -275,7 +238,8 @@ function TabMesin({ peran }) {
                       </td>
                       {canManage && (
                         <td className="py-3 pl-3 pr-5 text-right">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <TombolStatusMesin mesin={m} onBerhasil={segarkanMesin} ringkas />
                             <button
                               type="button"
                               onClick={() => mulaiEdit(m)}
@@ -304,8 +268,72 @@ function TabMesin({ peran }) {
             </div>
           </StatusData>
         </Kartu>
-      </div>
-    </div>
+
+      {canManage && (
+        <Modal
+          buka={modalBuka}
+          onTutup={batalEdit}
+          judul={editItem ? 'Edit Mesin' : 'Tambah Mesin Baru'}
+          deskripsi="Isi kode, nama mesin, kapasitas desain, dan status operasional."
+        >
+          <form onSubmit={kirim} className="space-y-3.5">
+            <Bidang label="Kode Mesin" id="m-code">
+              <input
+                required
+                placeholder="Contoh: MCH-006 atau PRS-03"
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                className={kolom}
+              />
+            </Bidang>
+
+            <Bidang label="Nama Mesin" id="m-name">
+              <input
+                required
+                placeholder="Contoh: Mesin Cat Stay 1"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className={kolom}
+              />
+            </Bidang>
+
+            <Bidang label="Kapasitas Desain (pcs / jam)" id="m-cap">
+              <input
+                type="number"
+                min="1"
+                required
+                value={form.capacity_per_hour}
+                onChange={(e) => setForm({ ...form, capacity_per_hour: e.target.value })}
+                className={`${kolom} angka`}
+              />
+            </Bidang>
+
+            <Bidang label="Status Operasional Awal" id="m-stat">
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+                className={kolom}
+              >
+                <option value="IDLE">IDLE (Siap / Belum Berjalan)</option>
+                <option value="RUNNING">RUNNING (Sedang Berjalan)</option>
+                <option value="MAINTENANCE">MAINTENANCE (Pemeliharaan)</option>
+                <option value="DOWNTIME">DOWNTIME (Berhenti Gangguan)</option>
+              </select>
+            </Bidang>
+
+            <div className="flex gap-2 pt-2">
+              <button type="button" onClick={batalEdit} className={`${tombolGaris} flex-1`}>
+                Batal
+              </button>
+              <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
+                <Plus className="size-4" />
+                {simpan ? 'Menyimpan…' : editItem ? 'Simpan Perubahan' : 'Tambah Mesin'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -317,6 +345,7 @@ function TabProduk({ peran }) {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ sku: '', name: '', cycle_time: '', description: '' });
   const [simpan, setSimpan] = useState(false);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const muat = () => {
     setLoading(true);
@@ -338,6 +367,7 @@ function TabProduk({ peran }) {
       await postProduct({ ...form, cycle_time: Number(form.cycle_time) });
       toast.success('Produk baru berhasil ditambahkan');
       setForm({ sku: '', name: '', cycle_time: '', description: '' });
+      setModalBuka(false);
       muat();
     } catch (err) {
       toast.error('Gagal menambah produk', { description: err.message });
@@ -349,32 +379,16 @@ function TabProduk({ peran }) {
   const isAdmin = peran === 'ADMIN';
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <>
       {isAdmin && (
-        <div className="lg:col-span-4">
-          <Kartu index={0} judul="Tambah Produk">
-            <form onSubmit={kirim} className="space-y-3.5">
-              <Bidang label="SKU / Kode Produk" id="prd-sku">
-                <input required placeholder="Contoh: PRD-CHASSIS-02" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={kolom} />
-              </Bidang>
-              <Bidang label="Nama Produk" id="prd-name">
-                <input required placeholder="Contoh: Rear Axle Support" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={kolom} />
-              </Bidang>
-              <Bidang label="Ideal Cycle Time (detik/unit)" id="prd-ct">
-                <input required type="number" step="0.1" placeholder="Contoh: 4.5" value={form.cycle_time} onChange={(e) => setForm({ ...form, cycle_time: e.target.value })} className={kolom} />
-              </Bidang>
-              <Bidang label="Deskripsi" id="prd-desc">
-                <input placeholder="Keterangan komponen" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={kolom} />
-              </Bidang>
-              <button type="submit" disabled={simpan} className={`${tombolUtama} w-full`}>
-                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Produk'}
-              </button>
-            </form>
-          </Kartu>
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={() => setModalBuka(true)} className={tombolUtama}>
+            <Plus className="size-4" /> Tambah Produk
+          </button>
         </div>
       )}
-      <div className={isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'}>
-        <Kartu index={1} judul="Daftar Produk" keterangan={`${list.length} produk terdaftar`}>
+
+      <Kartu index={0} judul="Daftar Produk" keterangan={`${list.length} produk terdaftar`}>
           <StatusData loading={loading} kosong={!list.length} pesanKosong="Belum ada produk.">
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full min-w-[34rem] border-collapse text-left text-kecil">
@@ -400,8 +414,34 @@ function TabProduk({ peran }) {
             </div>
           </StatusData>
         </Kartu>
-      </div>
-    </div>
+
+      {isAdmin && (
+        <Modal buka={modalBuka} onTutup={() => setModalBuka(false)} judul="Tambah Produk" deskripsi="Tambahkan master produk beserta ideal cycle time.">
+          <form onSubmit={kirim} className="space-y-3.5">
+            <Bidang label="SKU / Kode Produk" id="prd-sku">
+              <input required placeholder="Contoh: PRD-CHASSIS-02" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={kolom} />
+            </Bidang>
+            <Bidang label="Nama Produk" id="prd-name">
+              <input required placeholder="Contoh: Rear Axle Support" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={kolom} />
+            </Bidang>
+            <Bidang label="Ideal Cycle Time (detik/unit)" id="prd-ct">
+              <input required type="number" step="0.1" placeholder="Contoh: 4.5" value={form.cycle_time} onChange={(e) => setForm({ ...form, cycle_time: e.target.value })} className={kolom} />
+            </Bidang>
+            <Bidang label="Deskripsi" id="prd-desc">
+              <input placeholder="Keterangan komponen" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={kolom} />
+            </Bidang>
+            <div className="flex gap-2 pt-2">
+              <button type="button" onClick={() => setModalBuka(false)} className={`${tombolGaris} flex-1`}>
+                Batal
+              </button>
+              <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
+                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Produk'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -413,6 +453,7 @@ function TabShift({ peran }) {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ name: '', start_time: '07:00', end_time: '15:00', planned_duration_minutes: '480' });
   const [simpan, setSimpan] = useState(false);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const muat = () => {
     setLoading(true);
@@ -430,6 +471,7 @@ function TabShift({ peran }) {
       await postShift({ ...form, planned_duration_minutes: Number(form.planned_duration_minutes) });
       toast.success('Shift baru berhasil ditambahkan');
       setForm({ name: '', start_time: '07:00', end_time: '15:00', planned_duration_minutes: '480' });
+      setModalBuka(false);
       muat();
     } catch (err) {
       toast.error('Gagal menambah shift', { description: err.message });
@@ -441,34 +483,16 @@ function TabShift({ peran }) {
   const isAdmin = peran === 'ADMIN';
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <>
       {isAdmin && (
-        <div className="lg:col-span-4">
-          <Kartu index={0} judul="Tambah Shift Kerja">
-            <form onSubmit={kirim} className="space-y-3.5">
-              <Bidang label="Nama Shift" id="sh-name">
-                <input required placeholder="Contoh: Shift 4 (Lembur)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={kolom} />
-              </Bidang>
-              <div className="grid grid-cols-2 gap-2">
-                <Bidang label="Jam Mulai" id="sh-start">
-                  <input required type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className={kolom} />
-                </Bidang>
-                <Bidang label="Jam Selesai" id="sh-end">
-                  <input required type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} className={kolom} />
-                </Bidang>
-              </div>
-              <Bidang label="Durasi Rencana (Menit)" id="sh-dur">
-                <input required type="number" value={form.planned_duration_minutes} onChange={(e) => setForm({ ...form, planned_duration_minutes: e.target.value })} className={kolom} />
-              </Bidang>
-              <button type="submit" disabled={simpan} className={`${tombolUtama} w-full`}>
-                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Shift'}
-              </button>
-            </form>
-          </Kartu>
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={() => setModalBuka(true)} className={tombolUtama}>
+            <Plus className="size-4" /> Tambah Shift
+          </button>
         </div>
       )}
-      <div className={isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'}>
-        <Kartu index={1} judul="Daftar Jadwal Shift" keterangan={`${list.length} shift terkonfigurasi`}>
+
+      <Kartu index={0} judul="Daftar Jadwal Shift" keterangan={`${list.length} shift terkonfigurasi`}>
           <StatusData loading={loading} kosong={!list.length} pesanKosong="Belum ada shift.">
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full min-w-[34rem] border-collapse text-left text-kecil">
@@ -492,8 +516,36 @@ function TabShift({ peran }) {
             </div>
           </StatusData>
         </Kartu>
-      </div>
-    </div>
+
+      {isAdmin && (
+        <Modal buka={modalBuka} onTutup={() => setModalBuka(false)} judul="Tambah Shift Kerja" deskripsi="Atur jam mulai, jam selesai, dan durasi rencana shift.">
+          <form onSubmit={kirim} className="space-y-3.5">
+            <Bidang label="Nama Shift" id="sh-name">
+              <input required placeholder="Contoh: Shift 4 (Lembur)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={kolom} />
+            </Bidang>
+            <div className="grid grid-cols-2 gap-2">
+              <Bidang label="Jam Mulai" id="sh-start">
+                <input required type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className={kolom} />
+              </Bidang>
+              <Bidang label="Jam Selesai" id="sh-end">
+                <input required type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} className={kolom} />
+              </Bidang>
+            </div>
+            <Bidang label="Durasi Rencana (Menit)" id="sh-dur">
+              <input required type="number" value={form.planned_duration_minutes} onChange={(e) => setForm({ ...form, planned_duration_minutes: e.target.value })} className={kolom} />
+            </Bidang>
+            <div className="flex gap-2 pt-2">
+              <button type="button" onClick={() => setModalBuka(false)} className={`${tombolGaris} flex-1`}>
+                Batal
+              </button>
+              <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
+                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Shift'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -505,6 +557,7 @@ function TabDowntimeReason({ peran }) {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ code: '', category: 'Breakdown', description: '' });
   const [simpan, setSimpan] = useState(false);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const muat = () => {
     setLoading(true);
@@ -522,6 +575,7 @@ function TabDowntimeReason({ peran }) {
       await postDowntimeReason(form);
       toast.success('Kategori downtime berhasil ditambahkan');
       setForm({ code: '', category: 'Breakdown', description: '' });
+      setModalBuka(false);
       muat();
     } catch (err) {
       toast.error('Gagal menambah kategori downtime', { description: err.message });
@@ -533,36 +587,16 @@ function TabDowntimeReason({ peran }) {
   const isAdmin = peran === 'ADMIN';
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <>
       {isAdmin && (
-        <div className="lg:col-span-4">
-          <Kartu index={0} judul="Tambah Alasan Downtime">
-            <form onSubmit={kirim} className="space-y-3.5">
-              <Bidang label="Kode Alasan" id="dt-code">
-                <input required placeholder="Contoh: BRK-002" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className={kolom} />
-              </Bidang>
-              <Bidang label="Kategori" id="dt-cat">
-                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={kolom}>
-                  <option value="Breakdown">Breakdown (Kerusakan Mesin)</option>
-                  <option value="Setup / Mold Change">Setup / Mold Change</option>
-                  <option value="Maintenance">Maintenance</option>
-                  <option value="Material Shortage">Material Shortage</option>
-                  <option value="Operator Delay">Operator Delay</option>
-                  <option value="Quality Adjustment">Quality Adjustment</option>
-                </select>
-              </Bidang>
-              <Bidang label="Deskripsi Detail" id="dt-desc">
-                <input required placeholder="Contoh: Motor servo overload" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={kolom} />
-              </Bidang>
-              <button type="submit" disabled={simpan} className={`${tombolUtama} w-full`}>
-                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Alasan'}
-              </button>
-            </form>
-          </Kartu>
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={() => setModalBuka(true)} className={tombolUtama}>
+            <Plus className="size-4" /> Tambah Alasan Downtime
+          </button>
         </div>
       )}
-      <div className={isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'}>
-        <Kartu index={1} judul="Daftar Alasan Downtime" keterangan={`${list.length} alasan terdaftar`}>
+
+      <Kartu index={0} judul="Daftar Alasan Downtime" keterangan={`${list.length} alasan terdaftar`}>
           <StatusData loading={loading} kosong={!list.length} pesanKosong="Belum ada data.">
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full min-w-[34rem] border-collapse text-left text-kecil">
@@ -586,8 +620,38 @@ function TabDowntimeReason({ peran }) {
             </div>
           </StatusData>
         </Kartu>
-      </div>
-    </div>
+
+      {isAdmin && (
+        <Modal buka={modalBuka} onTutup={() => setModalBuka(false)} judul="Tambah Alasan Downtime" deskripsi="Tambahkan kategori dan kode alasan downtime mesin.">
+          <form onSubmit={kirim} className="space-y-3.5">
+            <Bidang label="Kode Alasan" id="dt-code">
+              <input required placeholder="Contoh: BRK-002" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className={kolom} />
+            </Bidang>
+            <Bidang label="Kategori" id="dt-cat">
+              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={kolom}>
+                <option value="Breakdown">Breakdown (Kerusakan Mesin)</option>
+                <option value="Setup / Mold Change">Setup / Mold Change</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Material Shortage">Material Shortage</option>
+                <option value="Operator Delay">Operator Delay</option>
+                <option value="Quality Adjustment">Quality Adjustment</option>
+              </select>
+            </Bidang>
+            <Bidang label="Deskripsi Detail" id="dt-desc">
+              <input required placeholder="Contoh: Motor servo overload" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={kolom} />
+            </Bidang>
+            <div className="flex gap-2 pt-2">
+              <button type="button" onClick={() => setModalBuka(false)} className={`${tombolGaris} flex-1`}>
+                Batal
+              </button>
+              <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
+                <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Tambah Alasan'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -599,6 +663,7 @@ function TabUsers() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ username: '', email: '', password: '', full_name: '', role: 'OPERATOR' });
   const [simpan, setSimpan] = useState(false);
+  const [modalBuka, setModalBuka] = useState(false);
 
   const muat = () => {
     setLoading(true);
@@ -616,6 +681,7 @@ function TabUsers() {
       await postUser(form);
       toast.success('Pengguna baru berhasil ditambahkan');
       setForm({ username: '', email: '', password: '', full_name: '', role: 'OPERATOR' });
+      setModalBuka(false);
       muat();
     } catch (err) {
       toast.error('Gagal menambah user', { description: err.message });
@@ -625,39 +691,14 @@ function TabUsers() {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
-      <div className="lg:col-span-4">
-        <Kartu index={0} judul="Tambah Pengguna Baru">
-          <form onSubmit={kirim} className="space-y-3.5">
-            <Bidang label="Nama Pengguna (Username)" id="usr-name">
-              <input required placeholder="Contoh: op_rini" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={kolom} />
-            </Bidang>
-            <Bidang label="Email" id="usr-email">
-              <input required type="email" placeholder="Contoh: rini@pms.local" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={kolom} />
-            </Bidang>
-            <Bidang label="Nama Lengkap" id="usr-full">
-              <input required placeholder="Contoh: Rini Handayani" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={kolom} />
-            </Bidang>
-            <Bidang label="Role / Hak Akses" id="usr-role">
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className={kolom}>
-                <option value="OPERATOR">OPERATOR (Input Produksi & Downtime)</option>
-                <option value="SUPERVISOR">SUPERVISOR (Verifikasi & Target)</option>
-                <option value="MANAGER">MANAGER (Monitoring & Laporan)</option>
-                <option value="ADMIN">ADMIN (Hak Akses Penuh)</option>
-              </select>
-            </Bidang>
-            <Bidang label="Kata Sandi Awal" id="usr-pass">
-              <input required type="password" placeholder="Minimal 6 karakter" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={kolom} />
-            </Bidang>
-            <button type="submit" disabled={simpan} className={`${tombolUtama} w-full`}>
-              <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Daftarkan Pengguna'}
-            </button>
-          </form>
-        </Kartu>
+    <>
+      <div className="mb-4 flex justify-end">
+        <button type="button" onClick={() => setModalBuka(true)} className={tombolUtama}>
+          <Plus className="size-4" /> Tambah Pengguna
+        </button>
       </div>
 
-      <div className="lg:col-span-8">
-        <Kartu index={1} judul="Daftar Pengguna Sistem" keterangan={`${list.length} akun aktif`}>
+      <Kartu index={0} judul="Daftar Pengguna Sistem" keterangan={`${list.length} akun aktif`}>
           <StatusData loading={loading} kosong={!list.length} pesanKosong="Belum ada pengguna.">
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full min-w-[34rem] border-collapse text-left text-kecil">
@@ -688,7 +729,39 @@ function TabUsers() {
             </div>
           </StatusData>
         </Kartu>
-      </div>
-    </div>
+
+      <Modal buka={modalBuka} onTutup={() => setModalBuka(false)} judul="Tambah Pengguna Baru" deskripsi="Daftarkan akun pengguna beserta role hak aksesnya.">
+        <form onSubmit={kirim} className="space-y-3.5">
+          <Bidang label="Nama Pengguna (Username)" id="usr-name">
+            <input required placeholder="Contoh: op_rini" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={kolom} />
+          </Bidang>
+          <Bidang label="Email" id="usr-email">
+            <input required type="email" placeholder="Contoh: rini@pms.local" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={kolom} />
+          </Bidang>
+          <Bidang label="Nama Lengkap" id="usr-full">
+            <input required placeholder="Contoh: Rini Handayani" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={kolom} />
+          </Bidang>
+          <Bidang label="Role / Hak Akses" id="usr-role">
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className={kolom}>
+              <option value="OPERATOR">OPERATOR (Input Produksi & Downtime)</option>
+              <option value="SUPERVISOR">SUPERVISOR (Verifikasi & Target)</option>
+              <option value="MANAGER">MANAGER (Monitoring & Laporan)</option>
+              <option value="ADMIN">ADMIN (Hak Akses Penuh)</option>
+            </select>
+          </Bidang>
+          <Bidang label="Kata Sandi Awal" id="usr-pass">
+            <input required type="password" placeholder="Minimal 6 karakter" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={kolom} />
+          </Bidang>
+          <div className="flex gap-2 pt-2">
+            <button type="button" onClick={() => setModalBuka(false)} className={`${tombolGaris} flex-1`}>
+              Batal
+            </button>
+            <button type="submit" disabled={simpan} className={`${tombolUtama} flex-1`}>
+              <Plus className="size-4" /> {simpan ? 'Menyimpan…' : 'Daftarkan Pengguna'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }

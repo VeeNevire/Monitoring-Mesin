@@ -4,6 +4,17 @@ import { toast } from 'sonner';
 import { Clock, OctagonAlert, Undo2 } from 'lucide-react';
 import usePolling from '../../hooks/usePolling';
 import { getMesin } from '../../services/api';
+import { ambilToken } from '../../utils/sesi';
+import { mesin as mockMesin } from '../../mock/data';
+
+const muatMesinContoh = async () => {
+  if (!ambilToken()) return mockMesin;
+  try {
+    return await getMesin();
+  } catch {
+    return mockMesin;
+  }
+};
 
 const KATEGORI = [
   ['rusak', 'Rusak'],
@@ -17,7 +28,7 @@ const kolom =
   'mt-1.5 w-full rounded-xl border border-garis bg-putih px-3.5 py-2.5 text-tinta placeholder:text-baja focus:border-sinyal focus:outline-none focus:ring-4 focus:ring-sinyal/15';
 
 export default function CatatDowntime() {
-  const { data: mesin } = usePolling(getMesin, 60000);
+  const { data: mesin } = usePolling(muatMesinContoh, 60000);
   const [form, setForm] = useState({ mesinId: '', kategori: 'rusak', mulai: dayjs().format('HH:mm'), alasan: '' });
   const [salah, setSalah] = useState({});
 

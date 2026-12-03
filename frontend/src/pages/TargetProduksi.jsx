@@ -7,6 +7,7 @@ import usePolling from '../hooks/usePolling';
 import { deleteTarget, getMesin, getProducts, getShifts, getTargets, postTarget } from '../services/api';
 import KepalaHalaman from '../components/KepalaHalaman';
 import Kartu from '../components/Kartu';
+import Modal from '../components/Modal';
 import StatusData from '../components/StatusData';
 import { Bidang, kolom, kolomKecil, tombolUtama } from '../components/Form';
 import { angka, persen } from '../utils/oee';
@@ -20,6 +21,7 @@ export default function TargetProduksi() {
   const [daftarMesin, setDaftarMesin] = useState([]);
   const [daftarProduk, setDaftarProduk] = useState([]);
   const [daftarShift, setDaftarShift] = useState([]);
+  const [modalBuka, setModalBuka] = useState(false);
 
   useEffect(() => {
     getMesin().then((m) => setDaftarMesin(m || []));
@@ -76,22 +78,15 @@ export default function TargetProduksi() {
             </option>
           ))}
         </select>
+        {canManage && (
+          <button type="button" onClick={() => setModalBuka(true)} className={`${tombolUtama} ml-auto`}>
+            <Plus className="size-4" aria-hidden="true" />
+            Tambah Target
+          </button>
+        )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        {canManage && (
-          <div className="lg:col-span-4">
-            <FormTarget
-              daftarMesin={daftarMesin}
-              daftarProduk={daftarProduk}
-              daftarShift={daftarShift}
-              onTersimpan={targets.reload}
-            />
-          </div>
-        )}
-
-        <div className={canManage ? 'lg:col-span-8' : 'lg:col-span-12'}>
-          <Kartu index={1} judul="Daftar Target Produksi" keterangan={targets.data ? `${targets.data.length} target terdaftar` : undefined}>
+      <Kartu index={1} judul="Daftar Target Produksi" keterangan={targets.data ? `${targets.data.length} target terdaftar` : undefined}>
             <StatusData
               loading={targets.loading}
               error={targets.error}
@@ -153,8 +148,25 @@ export default function TargetProduksi() {
               </div>
             </StatusData>
           </Kartu>
-        </div>
-      </div>
+
+      {canManage && (
+        <Modal
+          buka={modalBuka}
+          onTutup={() => setModalBuka(false)}
+          judul="Buat Target Produksi"
+          deskripsi="Tentukan target output per mesin, produk, dan shift."
+        >
+          <FormTarget
+            daftarMesin={daftarMesin}
+            daftarProduk={daftarProduk}
+            daftarShift={daftarShift}
+            onTersimpan={() => {
+              setModalBuka(false);
+              targets.reload();
+            }}
+          />
+        </Modal>
+      )}
     </>
   );
 }
@@ -213,8 +225,7 @@ function FormTarget({ daftarMesin, daftarProduk, daftarShift, onTersimpan }) {
   };
 
   return (
-    <Kartu index={0} judul="Buat Target Baru" keterangan="Tetapkan target kuantitas rencana shift.">
-      <form onSubmit={kirim} noValidate className="space-y-4">
+    <form onSubmit={kirim} noValidate className="space-y-4">
         <Bidang label="Mesin" id="t-mesin" salah={salah.mesin_id}>
           <select id="t-mesin" value={form.mesin_id} onChange={ubah('mesin_id')} className={kolom}>
             {daftarMesin.map((m) => (
@@ -266,6 +277,5 @@ function FormTarget({ daftarMesin, daftarProduk, daftarShift, onTersimpan }) {
           {menyimpan ? 'Menyimpan Target…' : 'Simpan Target'}
         </button>
       </form>
-    </Kartu>
   );
 }
