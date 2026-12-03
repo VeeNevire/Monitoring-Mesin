@@ -5,12 +5,15 @@ import Logo from '../landing/Logo';
 import Lampu from '../Lampu';
 import KartuShift from './KartuShift';
 import { MENU } from './menu';
-import { STATUS_MESIN } from '../andon';
+import { STATUS_MESIN, isMesinBerhenti } from '../andon';
 
 // Sidebar putih: ubin ikon, bilah sinyal biru di menu aktif, papan andon mini per mesin.
-export default function Sidebar({ aktif, daftarMesin = [], ciut = false, onCiut, onPilih, onKeluar, idBilah = 'bilah-menu' }) {
+export default function Sidebar({ aktif, daftarMesin = [], ciut = false, peran = 'OPERATOR', onCiut, onPilih, onKeluar, idBilah = 'bilah-menu' }) {
   const kurangiGerak = useReducedMotion();
-  const berhenti = daftarMesin.filter((m) => m.status === 'berhenti').length;
+  const berhenti = daftarMesin.filter((m) => isMesinBerhenti(m.status)).length;
+
+  const peranUpper = (peran || 'OPERATOR').toUpperCase();
+  const menuTersedia = MENU.filter((m) => !m.roles || m.roles.includes(peranUpper));
 
   return (
     <div className="flex h-full flex-col">
@@ -43,7 +46,7 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, onCiut,
       {/* Menu utama */}
       <nav aria-label="Navigasi utama" className="mt-8">
         <ul className="space-y-1.5">
-          {MENU.map(({ key, ke, label, ikon: Ikon }) => {
+          {menuTersedia.map(({ key, ke, label, ikon: Ikon }) => {
             const dipilih = aktif === key;
             const lencana = key === 'mesin' && berhenti > 0 ? berhenti : 0;
             return (
@@ -94,25 +97,26 @@ export default function Sidebar({ aktif, daftarMesin = [], ciut = false, onCiut,
           {!ciut && <p className="mb-2 px-1.5 text-[11.5px] font-medium text-tinta-2">Kondisi lini</p>}
           <ul className={ciut ? 'flex flex-col items-center gap-2.5' : 'space-y-0.5'}>
             {daftarMesin.map((m) => {
-              const s = STATUS_MESIN[m.status];
+              const s = STATUS_MESIN[m.status] || { tingkat: 'abu', label: m.status };
+              const berhenti = isMesinBerhenti(m.status);
               return (
                 <li key={m.id}>
                   <Link
                     to="/mesin"
                     state={{ mesinId: m.id }}
                     onClick={onPilih}
-                    title={`${m.nama}: ${s?.label ?? m.status}`}
+                    title={`${m.nama || m.name}: ${s.label}`}
                     className={`flex items-center gap-2.5 rounded-lg text-[12.5px] hover:bg-permukaan ${ciut ? 'p-1.5' : 'px-1.5 py-1.5'}`}
                   >
-                    <Lampu tingkat={s?.tingkat} className={m.status === 'berhenti' ? 'animate-pulse motion-reduce:animate-none' : ''} />
+                    <Lampu tingkat={s.tingkat} className={berhenti ? 'animate-pulse motion-reduce:animate-none' : ''} />
                     {ciut ? (
                       <span className="sr-only">
-                        {m.nama}: {s?.label}
+                        {m.nama || m.name}: {s.label}
                       </span>
                     ) : (
                       <>
-                        <span className="angka w-14 shrink-0 font-semibold">{m.kode}</span>
-                        <span className="truncate text-tinta-2">{s?.label}</span>
+                        <span className="angka w-16 shrink-0 font-semibold">{m.kode || m.code}</span>
+                        <span className="truncate text-tinta-2">{s.label}</span>
                       </>
                     )}
                   </Link>

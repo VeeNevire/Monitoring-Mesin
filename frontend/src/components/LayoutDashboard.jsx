@@ -9,7 +9,7 @@ import StatusLini from './layout/StatusLini';
 import MenuNotifikasi from './layout/MenuNotifikasi';
 import MenuPengguna from './layout/MenuPengguna';
 import { MENU, NAMA_PERAN } from './layout/menu';
-import { ambilPeran, hapusPeran } from '../utils/sesi';
+import { ambilPengguna, ambilPeran, ambilToken, hapusSesi } from '../utils/sesi';
 import { SHIFT, shiftSekarang, tanggalPanjang } from '../utils/waktu';
 
 const KUNCI_CIUT = 'mp-sidebar-ciut';
@@ -30,7 +30,18 @@ export default function LayoutDashboard() {
   const kurangiGerak = useReducedMotion();
   const [laci, setLaci] = useState(false);
   const [ciut, setCiut] = useState(bacaCiut);
-  const peran = NAMA_PERAN[ambilPeran()] ?? NAMA_PERAN.operator;
+
+  const token = ambilToken();
+  const pengguna = ambilPengguna();
+  const roleCode = (pengguna?.role || ambilPeran() || 'OPERATOR').toUpperCase();
+  const peran = NAMA_PERAN[roleCode] ?? NAMA_PERAN.OPERATOR;
+
+  // Redirect to login if not logged in
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true });
+    }
+  }, [token, navigate]);
 
   // Data bersama untuk sidebar (papan andon), status lini, dan pemberitahuan.
   const mesin = usePolling(getMesin, 15000);
@@ -55,8 +66,8 @@ export default function LayoutDashboard() {
     });
 
   const keluar = () => {
-    hapusPeran();
-    navigate('/');
+    hapusSesi();
+    navigate('/login');
   };
 
   useEffect(() => {
@@ -69,7 +80,7 @@ export default function LayoutDashboard() {
   return (
     <div className="min-h-svh bg-permukaan text-tinta">
       <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-garis bg-putih py-5 transition-[width] duration-300 ease-out lg:block ${ciut ? 'w-[76px] px-3' : 'w-64 px-4'}`}>
-        <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} ciut={ciut} onCiut={ubahCiut} onKeluar={keluar} />
+        <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} ciut={ciut} peran={roleCode} onCiut={ubahCiut} onKeluar={keluar} />
       </aside>
 
       <AnimatePresence>
@@ -88,7 +99,7 @@ export default function LayoutDashboard() {
               <button type="button" aria-label="Tutup menu" onClick={() => setLaci(false)} className="absolute right-4 top-6 z-10 rounded-lg p-1.5 text-tinta-2 hover:bg-permukaan">
                 <X className="size-4" aria-hidden="true" />
               </button>
-              <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} idBilah="bilah-laci" onPilih={() => setLaci(false)} onKeluar={keluar} />
+              <Sidebar aktif={menuAktif?.key} daftarMesin={mesin.data ?? []} peran={roleCode} idBilah="bilah-laci" onPilih={() => setLaci(false)} onKeluar={keluar} />
             </motion.aside>
           </>
         )}
@@ -103,20 +114,20 @@ export default function LayoutDashboard() {
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold">{tanggalPanjang(new Date())}</p>
               <p className="angka truncate text-[12px] text-tinta-2">
-                {SHIFT[shiftSekarang()].label}, {SHIFT[shiftSekarang()].jam}
+                {SHIFT[shiftSekarang()]?.label || 'Shift 1'}, {SHIFT[shiftSekarang()]?.jam || '07:00-15:00'}
               </p>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <StatusLini daftarMesin={mesin.data ?? []} />
               <MenuNotifikasi daftarMesin={mesin.data ?? []} downtime={downtime.data ?? []} />
-              <MenuPengguna peran={peran} onKeluar={keluar} />
+              <MenuPengguna peran={peran} pengguna={pengguna} onKeluar={keluar} />
             </div>
           </div>
         </header>
 
         <main className="px-4 pb-12 pt-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-[1480px]">
-            <Outlet context={{ segarkanShell: segarkan, daftarMesin: mesin.data }} />
+            <Outlet context={{ segarkanShell: segarkan, daftarMesin: mesin.data, pengguna, peran: roleCode }} />
           </div>
         </main>
       </div>

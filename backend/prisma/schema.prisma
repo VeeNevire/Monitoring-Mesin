@@ -1,0 +1,249 @@
+// Prisma Schema for Production Monitoring System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  SUPERVISOR
+  MANAGER
+}
+
+enum MachineStatus {
+  RUNNING
+  IDLE
+  DOWNTIME
+  MAINTENANCE
+}
+
+enum ProduksiStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum DowntimeStatus {
+  OPEN
+  RESOLVED
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ALERT
+  TARGET_ACHIEVED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  email        String        @unique
+  password     String
+  full_name    String
+  role         Role          @default(OPERATOR)
+  is_active    Boolean       @default(true)
+  created_at   DateTime      @default(now())
+  updated_at   DateTime      @updatedAt
+
+  produksi_logs      ProduksiLog[]     @relation("OperatorProduksi")
+  verified_produksi  ProduksiLog[]     @relation("SupervisorVerifier")
+  downtime_logs      DowntimeLog[]     @relation("OperatorDowntime")
+  resolved_downtimes DowntimeLog[]     @relation("ResolverDowntime")
+  created_targets    TargetProduksi[]  @relation("TargetCreator")
+  activity_logs      ActivityLog[]
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model Mesin {
+  id                 Int            @id @default(autoincrement())
+  code               String         @unique
+  name               String
+  status             MachineStatus  @default(IDLE)
+  capacity_per_hour  Int?
+  created_at         DateTime       @default(now())
+  updated_at         DateTime       @updatedAt
+
+  produksi_logs      ProduksiLog[]
+  downtime_logs      DowntimeLog[]
+  maintenance_logs   MaintenanceLog[]
+  target_produksi    TargetProduksi[]
+
+  @@map("mesin")
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  sku         String    @unique
+  name        String
+  cycle_time  Float     // Ideal cycle time in seconds per piece
+  description String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  target_produksi TargetProduksi[]
+  produksi_logs   ProduksiLog[]
+
+  @@map("products")
+}
+
+model Shift {
+  id                       Int       @id @default(autoincrement())
+  name                     String    @unique
+  start_time               String    // HH:mm format, e.g. "07:00"
+  end_time                 String    // HH:mm format, e.g. "15:00"
+  planned_duration_minutes Int       @default(480)
+  created_at               DateTime  @default(now())
+  updated_at               DateTime  @updatedAt
+
+  target_produksi TargetProduksi[]
+  produksi_logs   ProduksiLog[]
+  downtime_logs   DowntimeLog[]
+
+  @@map("shifts")
+}
+
+model DowntimeReason {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique
+  category    String    // Breakdown, Setup, Maintenance, Material Shortage, Operator Delay, Quality Issue
+  description String
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  downtime_logs DowntimeLog[]
+
+  @@map("downtime_reasons")
+}
+
+model TargetProduksi {
+  id              Int       @id @default(autoincrement())
+  mesin_id        Int
+  product_id      Int
+  shift_id        Int
+  target_date     DateTime  @db.Date
+  target_quantity Int
+  created_by      Int
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  mesin           Mesin     @relation(fields: [mesin_id], references: [id], onDelete: Cascade)
+  product         Product   @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  shift           Shift     @relation(fields: [shift_id], references: [id], onDelete: Cascade)
+  creator         User      @relation("TargetCreator", fields: [created_by], references: [id])
+  produksi_logs   ProduksiLog[]
+
+  @@unique([mesin_id, product_id, shift_id, target_date])
+  @@map("target_produksi")
+}
+
+model ProduksiLog {
+  id              Int            @id @default(autoincrement())
+  mesin_id        Int
+  product_id      Int
+  shift_id        Int
+  user_id         Int            // operator
+  target_id       Int?
+  production_date DateTime       @db.Date
+  total_quantity  Int
+  good_quantity   Int
+  reject_quantity Int
+  notes           String?
+  status          ProduksiStatus @default(PENDING)
+  verified_by     Int?
+  verified_at     DateTime?
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+
+  mesin           Mesin          @relation(fields: [mesin_id], references: [id])
+  product         Product        @relation(fields: [product_id], references: [id])
+  shift           Shift          @relation(fields: [shift_id], references: [id])
+  operator        User           @relation("OperatorProduksi", fields: [user_id], references: [id])
+  verifier        User?          @relation("SupervisorVerifier", fields: [verified_by], references: [id])
+  target          TargetProduksi? @relation(fields: [target_id], references: [id], onDelete: SetNull)
+
+  @@map("produksi_logs")
+}
+
+model DowntimeLog {
+  id               Int            @id @default(autoincrement())
+  mesin_id         Int
+  shift_id         Int?
+  reason_id        Int
+  user_id          Int            // operator who reported
+  start_time       DateTime
+  end_time         DateTime?
+  duration_minutes Int?
+  action_taken     String?
+  status           DowntimeStatus @default(OPEN)
+  resolved_by      Int?
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
+
+  mesin            Mesin          @relation(fields: [mesin_id], references: [id])
+  shift            Shift?         @relation(fields: [shift_id], references: [id])
+  reason           DowntimeReason @relation(fields: [reason_id], references: [id])
+  reporter         User           @relation("OperatorDowntime", fields: [user_id], references: [id])
+  resolver         User?          @relation("ResolverDowntime", fields: [resolved_by], references: [id])
+
+  @@map("downtime_logs")
+}
+
+model MaintenanceLog {
+  id               Int             @id @default(autoincrement())
+  mesin_id         Int
+  maintenance_type MaintenanceType @default(PREVENTIVE)
+  description      String
+  start_time       DateTime
+  end_time         DateTime?
+  cost             Decimal?        @db.Decimal(12, 2)
+  performed_by     String?
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+
+  mesin            Mesin           @relation(fields: [mesin_id], references: [id])
+
+  @@map("maintenance_logs")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  user_id    Int?             // null for broadcast
+  title      String
+  message    String
+  type       NotificationType @default(INFO)
+  is_read    Boolean          @default(false)
+  created_at DateTime         @default(now())
+  updated_at DateTime         @updatedAt
+
+  user       User?            @relation(fields: [user_id], references: [id])
+
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  user_id    Int?
+  action     String   // e.g. LOGIN, LOGOUT, CREATE, UPDATE, DELETE, VERIFY, RESOLVE
+  module     String   // e.g. AUTH, MESIN, PRODUKSI, DOWNTIME, TARGET, USER
+  details    String?  // JSON string
+  ip_address String?
+  created_at DateTime @default(now())
+
+  user       User?    @relation(fields: [user_id], references: [id])
+
+  @@map("activity_logs")
+}

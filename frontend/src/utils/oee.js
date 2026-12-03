@@ -1,5 +1,4 @@
-// Versi frontend dari backend/src/services/oeeCalculator.js (README §9.3).
-// Di produksi backend yang menghitung; di sini dipakai untuk simulasi landing.
+// Perhitungan dan formatting OEE
 export function hitungOEE({ waktuTerjadwalMenit, downtimeMenit, kapasitasPerJam, outputAktual, reject }) {
   const waktuJalan = Math.max(0, waktuTerjadwalMenit - downtimeMenit);
   const availability = waktuTerjadwalMenit > 0 ? waktuJalan / waktuTerjadwalMenit : 0;
@@ -13,15 +12,21 @@ export function hitungOEE({ waktuTerjadwalMenit, downtimeMenit, kapasitasPerJam,
   return { availability, performance, quality, oee: availability * performance * quality };
 }
 
-// Klasifikasi tampilan OEE (README §5).
+// Klasifikasi tampilan OEE standar industri
 export function klasifikasiOEE(nilai) {
-  if (nilai >= 0.85) return { tingkat: 'hijau', label: 'Sangat baik' };
-  if (nilai >= 0.6) return { tingkat: 'kuning', label: 'Cukup, perlu perbaikan' };
-  return { tingkat: 'merah', label: 'Rendah' };
+  const val = nilai > 1 ? nilai / 100 : (nilai ?? 0);
+  if (val >= 0.85) return { tingkat: 'hijau', label: 'World Class (≥85%)' };
+  if (val >= 0.70) return { tingkat: 'hijau', label: 'Baik / Good (≥70%)' };
+  if (val >= 0.50) return { tingkat: 'kuning', label: 'Cukup / Acceptable (≥50%)' };
+  return { tingkat: 'merah', label: 'Rendah / Poor (<50%)' };
 }
 
 const fmtPersen = new Intl.NumberFormat('id-ID', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-export const persen = (n) => fmtPersen.format(n);
+export const persen = (n) => {
+  if (n == null || isNaN(n)) return '0,0%';
+  const val = n > 1 ? n / 100 : n;
+  return fmtPersen.format(val);
+};
 
 const fmtAngka = new Intl.NumberFormat('id-ID');
-export const angka = (n) => fmtAngka.format(Math.round(n));
+export const angka = (n) => fmtAngka.format(Math.round(n ?? 0));

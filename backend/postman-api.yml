@@ -1,0 +1,1288 @@
+openapi: 3.0.3
+info:
+  title: Production Monitoring System API
+  description: >
+    REST API untuk Production Monitoring System pabrik manufaktur.
+    Mendukung pemantauan mesin, hasil produksi, pencatatan downtime, 
+    evaluasi Overall Equipment Effectiveness (OEE), master data, dan audit log.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api
+    description: Local Development Server
+
+paths:
+  /health:
+    get:
+      summary: Health Check API
+      description: Memeriksa apakah server backend berjalan normal.
+      tags:
+        - System
+      responses:
+        '200':
+          description: Server sehat dan aktif
+          content:
+            application/json:
+              example:
+                success: true
+                message: Production Monitoring System API is healthy
+                data:
+                  status: UP
+                  timestamp: "2026-11-22T10:00:00.000Z"
+                  uptime: 125.4
+
+  /auth/login:
+    post:
+      summary: Login Pengguna
+      description: Login menggunakan username/email dan password untuk mendapatkan JWT token.
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: admin
+                password:
+                  type: string
+                  example: password123
+            examples:
+              Admin Login:
+                summary: Login sebagai Admin
+                value:
+                  username: admin
+                  password: password123
+              Supervisor Login:
+                summary: Login sebagai Supervisor
+                value:
+                  username: supervisor
+                  password: password123
+              Operator Login:
+                summary: Login sebagai Operator
+                value:
+                  username: operator
+                  password: password123
+              Manager Login:
+                summary: Login sebagai Manager
+                value:
+                  username: manager
+                  password: password123
+      responses:
+        '200':
+          description: Login berhasil, mengembalikan token JWT
+          content:
+            application/json:
+              example:
+                success: true
+                message: Login successful
+                data:
+                  token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  user:
+                    id: 1
+                    username: admin
+                    email: admin@pms.local
+                    full_name: Administrator PMS
+                    role: ADMIN
+        '401':
+          description: Kredensial tidak valid
+
+  /auth/me:
+    get:
+      summary: Get Profile Pengguna Login
+      description: Mengambil data profil pengguna yang sedang login berdasarkan JWT token.
+      tags:
+        - Authentication
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profil berhasil diambil
+          content:
+            application/json:
+              example:
+                success: true
+                message: User profile retrieved successfully
+                data:
+                  id: 1
+                  username: admin
+                  email: admin@pms.local
+                  full_name: Administrator PMS
+                  role: ADMIN
+                  is_active: true
+
+  /auth/logout:
+    post:
+      summary: Logout Pengguna
+      description: Mengakhiri sesi login pengguna dan mencatat activity log.
+      tags:
+        - Authentication
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              example:
+                success: true
+                message: Logout successful
+                data: null
+
+  /mesin:
+    get:
+      summary: Daftar Mesin Produksi
+      description: Mengambil daftar mesin dengan filter line, status, dan pencarian.
+      tags:
+        - Mesin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: lineId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [RUNNING, IDLE, DOWNTIME, MAINTENANCE]
+            example: RUNNING
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            example: Press
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Daftar mesin berhasil diambil
+          content:
+            application/json:
+              example:
+                success: true
+                message: Mesin list retrieved successfully
+                data:
+                  - id: 1
+                    code: MCH-001
+                    name: Hydraulic Press 500T
+                    production_line_id: 1
+                    status: RUNNING
+                    capacity_per_hour: 120
+                    production_line:
+                      id: 1
+                      line_code: LINE-A
+                      name: Press & Stamping Line
+                pagination:
+                  total: 4
+                  page: 1
+                  limit: 10
+                  totalPages: 1
+    post:
+      summary: Tambah Mesin Baru
+      description: Menambahkan unit mesin produksi baru (Admin only).
+      tags:
+        - Mesin
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+                - name
+                - production_line_id
+              properties:
+                code:
+                  type: string
+                  example: MCH-005
+                name:
+                  type: string
+                  example: Robotic Laser Cutter 4KW
+                production_line_id:
+                  type: integer
+                  example: 1
+                status:
+                  type: string
+                  enum: [RUNNING, IDLE, DOWNTIME, MAINTENANCE]
+                  example: IDLE
+                capacity_per_hour:
+                  type: integer
+                  example: 100
+            examples:
+              New Machine:
+                value:
+                  code: MCH-005
+                  name: Robotic Laser Cutter 4KW
+                  production_line_id: 1
+                  status: IDLE
+                  capacity_per_hour: 100
+      responses:
+        '201':
+          description: Mesin berhasil dibuat
+
+  /mesin/{id}:
+    get:
+      summary: Detail Mesin
+      description: Mengambil informasi detail mesin beserta status downtime aktif.
+      tags:
+        - Mesin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Detail mesin berhasil didapatkan
+    put:
+      summary: Update Data Mesin
+      description: Memperbarui spesifikasi atau status operasional mesin (Admin/Supervisor).
+      tags:
+        - Mesin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Hydraulic Press 500T (Upgraded)
+                status:
+                  type: string
+                  enum: [RUNNING, IDLE, DOWNTIME, MAINTENANCE]
+                  example: RUNNING
+                capacity_per_hour:
+                  type: integer
+                  example: 140
+            examples:
+              Update Mesin:
+                value:
+                  name: Hydraulic Press 500T (Upgraded)
+                  status: RUNNING
+                  capacity_per_hour: 140
+      responses:
+        '200':
+          description: Mesin berhasil diperbarui
+    delete:
+      summary: Hapus Mesin
+      description: Menghapus data mesin (Admin only).
+      tags:
+        - Mesin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5
+      responses:
+        '200':
+          description: Mesin berhasil dihapus
+
+  /produksi:
+    get:
+      summary: Daftar Catatan Produksi
+      description: Mengambil data hasil produksi dengan pagination dan filter.
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mesinId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: shiftId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, VERIFIED, REJECTED]
+            example: VERIFIED
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-01"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-30"
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Daftar produksi berhasil diambil
+    post:
+      summary: Input Hasil Produksi
+      description: Operator mencatat kuantitas produk bagus dan reject per shift dan mesin.
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesin_id
+                - product_id
+                - shift_id
+                - production_date
+                - good_quantity
+                - reject_quantity
+              properties:
+                mesin_id:
+                  type: integer
+                  example: 1
+                product_id:
+                  type: integer
+                  example: 1
+                shift_id:
+                  type: integer
+                  example: 1
+                production_date:
+                  type: string
+                  format: date
+                  example: "2026-11-22"
+                good_quantity:
+                  type: integer
+                  example: 480
+                reject_quantity:
+                  type: integer
+                  example: 20
+                total_quantity:
+                  type: integer
+                  example: 500
+                notes:
+                  type: string
+                  example: Shift berjalan lancar, reject akibat goresan permukaan plat
+            examples:
+              Contoh Input Produksi:
+                value:
+                  mesin_id: 1
+                  product_id: 1
+                  shift_id: 1
+                  production_date: "2026-11-22"
+                  good_quantity: 480
+                  reject_quantity: 20
+                  total_quantity: 500
+                  notes: Shift pagi berjalan normal, 20 reject karena burr tajam
+      responses:
+        '201':
+          description: Catatan produksi berhasil dibuat
+
+  /produksi/{id}:
+    get:
+      summary: Detail Catatan Produksi
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Detail catatan produksi
+    put:
+      summary: Update Catatan Produksi
+      description: Mengubah hasil produksi. Catatan yang sudah VERIFIED hanya dapat diubah oleh Supervisor/Admin.
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                good_quantity:
+                  type: integer
+                  example: 490
+                reject_quantity:
+                  type: integer
+                  example: 10
+                total_quantity:
+                  type: integer
+                  example: 500
+                notes:
+                  type: string
+                  example: Koreksi kuantitas setelah re-inspeksi QC
+            examples:
+              Koreksi Produksi:
+                value:
+                  good_quantity: 490
+                  reject_quantity: 10
+                  total_quantity: 500
+                  notes: Koreksi kuantitas setelah re-inspeksi QC
+      responses:
+        '200':
+          description: Data produksi berhasil diperbarui
+    delete:
+      summary: Hapus Catatan Produksi
+      description: Menghapus data produksi. Catatan yang sudah diverifikasi tidak dapat dihapus oleh operator.
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Catatan produksi berhasil dihapus
+
+  /produksi/{id}/verify:
+    post:
+      summary: Verifikasi Hasil Produksi
+      description: Supervisor memverifikasi atau menolak catatan hasil produksi operator.
+      tags:
+        - Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [VERIFIED, REJECTED]
+                  example: VERIFIED
+                notes:
+                  type: string
+                  example: Data produksi telah dicek fisik dan sesuai standar lot
+            examples:
+              Verifikasi Sukses:
+                value:
+                  status: VERIFIED
+                  notes: Data produksi telah dicek fisik dan sesuai standar lot
+      responses:
+        '200':
+          description: Catatan produksi berhasil diverifikasi
+
+  /downtime:
+    get:
+      summary: Daftar Riwayat Downtime
+      description: Mengambil log mesin berhenti dan status penyelesaian.
+      tags:
+        - Downtime
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mesinId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [OPEN, RESOLVED]
+            example: OPEN
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Daftar downtime berhasil diambil
+    post:
+      summary: Catat Mesin Berhenti (Downtime)
+      description: Mencatat awal kejadian downtime. Status mesin otomatis berubah menjadi DOWNTIME.
+      tags:
+        - Downtime
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesin_id
+                - reason_id
+                - start_time
+              properties:
+                mesin_id:
+                  type: integer
+                  example: 1
+                reason_id:
+                  type: integer
+                  example: 1
+                shift_id:
+                  type: integer
+                  example: 1
+                start_time:
+                  type: string
+                  format: date-time
+                  example: "2026-11-22T08:30:00.000Z"
+                action_taken:
+                  type: string
+                  example: Memanggil teknisi maintenance elektrikal
+            examples:
+              Catat Mesin Rusak:
+                value:
+                  mesin_id: 1
+                  reason_id: 1
+                  shift_id: 1
+                  start_time: "2026-11-22T08:30:00.000Z"
+                  action_taken: Motor hidrolik mengeluarkan suara bising dan tekanan drop
+      responses:
+        '201':
+          description: Downtime berhasil dicatat dan status mesin diupdate
+
+  /downtime/{id}:
+    get:
+      summary: Detail Downtime
+      tags:
+        - Downtime
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Detail kejadian downtime
+
+  /downtime/{id}/resolve:
+    put:
+      summary: Selesaikan Downtime (Resolve)
+      description: Menandai downtime selesai, menghitung durasi (menit), dan mengembalikan mesin ke status RUNNING.
+      tags:
+        - Downtime
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - action_taken
+              properties:
+                end_time:
+                  type: string
+                  format: date-time
+                  example: "2026-11-22T09:30:00.000Z"
+                action_taken:
+                  type: string
+                  example: Penggantian seal oli hidrolik dan pembersihan katup tekanan
+            examples:
+              Selesaikan Perbaikan:
+                value:
+                  end_time: "2026-11-22T09:30:00.000Z"
+                  action_taken: Penggantian seal oli hidrolik dan pembersihan katup tekanan selesai
+      responses:
+        '200':
+          description: Downtime berhasil diselesaikan dan mesin kembali RUNNING
+
+  /targets:
+    get:
+      summary: Daftar Target Produksi
+      tags:
+        - Target Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mesinId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: targetDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-22"
+      responses:
+        '200':
+          description: Daftar target berhasil diambil
+    post:
+      summary: Tambah Target Produksi
+      description: Menetapkan target output mesin per produk, shift, dan tanggal (Supervisor/Admin).
+      tags:
+        - Target Produksi
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesin_id
+                - product_id
+                - shift_id
+                - target_date
+                - target_quantity
+              properties:
+                mesin_id:
+                  type: integer
+                  example: 1
+                product_id:
+                  type: integer
+                  example: 1
+                shift_id:
+                  type: integer
+                  example: 1
+                target_date:
+                  type: string
+                  format: date
+                  example: "2026-11-23"
+                target_quantity:
+                  type: integer
+                  example: 1200
+            examples:
+              Input Target Shift:
+                value:
+                  mesin_id: 1
+                  product_id: 1
+                  shift_id: 1
+                  target_date: "2026-11-23"
+                  target_quantity: 1200
+      responses:
+        '201':
+          description: Target produksi berhasil ditetapkan
+  
+  /targets/{id}:
+    put:
+      summary: Update Target Produksi
+      tags:
+        - Target Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_quantity:
+                  type: integer
+                  example: 1350
+            examples:
+              Revisi Target:
+                value:
+                  target_quantity: 1350
+      responses:
+        '200':
+          description: Target berhasil diupdate
+    delete:
+      summary: Hapus Target Produksi
+      tags:
+        - Target Produksi
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Target berhasil dihapus
+
+  /dashboard:
+    get:
+      summary: Ringkasan Dashboard Monitoring Real-time
+      description: Menampilkan status mesin, pencapaian target harian, statistik downtime, dan estimasi OEE hari ini.
+      tags:
+        - Dashboard & Laporan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Data dashboard berhasil diambil
+          content:
+            application/json:
+              example:
+                success: true
+                message: Dashboard data retrieved successfully
+                data:
+                  machines:
+                    total: 4
+                    by_status:
+                      RUNNING: 3
+                      IDLE: 1
+                      DOWNTIME: 0
+                      MAINTENANCE: 0
+                  production:
+                    target_quantity: 1000
+                    actual_quantity: 1000
+                    good_quantity: 980
+                    reject_quantity: 20
+                    achievement_percentage: 98.0
+                    reject_percentage: 2.0
+                  downtime:
+                    total_incidents: 1
+                    total_duration_minutes: 60
+                    active_incidents: 0
+                  oee_today:
+                    planned_production_minutes: 1920
+                    downtime_minutes: 60
+                    operating_minutes: 1860
+                    availability: 96.88
+                    performance: 89.25
+                    quality: 98.0
+                    oee: 84.73
+                    status: Good
+
+  /reports/production:
+    get:
+      summary: Laporan Hasil Produksi
+      description: Menghasilkan rekapitulasi data produksi berdasarkan filter waktu dan lini mesin.
+      tags:
+        - Dashboard & Laporan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-01"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-30"
+        - name: mesinId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+        - name: lineId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Laporan produksi berhasil di-generate
+
+  /reports/downtime:
+    get:
+      summary: Laporan Analisis Downtime
+      description: Rekap kejadian downtime dan distribusi kategori penyebab (Pareto).
+      tags:
+        - Dashboard & Laporan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-01"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-30"
+      responses:
+        '200':
+          description: Laporan downtime berhasil di-generate
+
+  /reports/oee:
+    get:
+      summary: Laporan Overall Equipment Effectiveness (OEE)
+      description: Menghitung Availability, Performance, Quality, dan OEE per mesin serta rata-rata pabrik (fleet average).
+      tags:
+        - Dashboard & Laporan
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-01"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-30"
+        - name: mesinId
+          in: query
+          required: false
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Laporan OEE berhasil di-generate
+
+  /production-lines:
+    get:
+      summary: Daftar Lini Produksi
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar lini produksi
+    post:
+      summary: Tambah Lini Produksi
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - line_code
+                - name
+              properties:
+                line_code:
+                  type: string
+                  example: LINE-D
+                name:
+                  type: string
+                  example: Final Packaging & Palletizing Line
+                description:
+                  type: string
+                  example: Automatic robotic packaging and wrapping cell
+            examples:
+              Lini Baru:
+                value:
+                  line_code: LINE-D
+                  name: Final Packaging & Palletizing Line
+                  description: Automatic robotic packaging and wrapping cell
+      responses:
+        '201':
+          description: Lini produksi berhasil dibuat
+
+  /products:
+    get:
+      summary: Daftar Produk
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar produk
+    post:
+      summary: Tambah Produk Baru
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sku
+                - name
+                - cycle_time
+              properties:
+                sku:
+                  type: string
+                  example: PRD-ROOF-04
+                name:
+                  type: string
+                  example: Sunroof Reinforced Frame
+                cycle_time:
+                  type: number
+                  format: float
+                  example: 5.2
+                description:
+                  type: string
+                  example: High-tensile steel frame with zinc primer
+            examples:
+              Produk Baru:
+                value:
+                  sku: PRD-ROOF-04
+                  name: Sunroof Reinforced Frame
+                  cycle_time: 5.2
+                  description: High-tensile steel frame with zinc primer
+      responses:
+        '201':
+          description: Produk berhasil dibuat
+
+  /shifts:
+    get:
+      summary: Daftar Shift Kerja
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar shift kerja
+    post:
+      summary: Tambah Shift Kerja
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - start_time
+                - end_time
+              properties:
+                name:
+                  type: string
+                  example: Shift Overtime (Sabtu)
+                start_time:
+                  type: string
+                  example: "08:00"
+                end_time:
+                  type: string
+                  example: "14:00"
+                planned_duration_minutes:
+                  type: integer
+                  example: 360
+            examples:
+              Shift Baru:
+                value:
+                  name: Shift Overtime (Sabtu)
+                  start_time: "08:00"
+                  end_time: "14:00"
+                  planned_duration_minutes: 360
+      responses:
+        '201':
+          description: Shift berhasil dibuat
+
+  /downtime-reasons:
+    get:
+      summary: Daftar Kategori Penyebab Downtime
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar alasan downtime
+    post:
+      summary: Tambah Penyebab Downtime
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+                - category
+                - description
+              properties:
+                code:
+                  type: string
+                  example: POW-001
+                category:
+                  type: string
+                  example: Utilities Failure
+                description:
+                  type: string
+                  example: Pemadaman listrik PLN atau genset switchover
+            examples:
+              Reason Baru:
+                value:
+                  code: POW-001
+                  category: Utilities Failure
+                  description: Pemadaman listrik PLN atau genset switchover
+      responses:
+        '201':
+          description: Kategori downtime berhasil dibuat
+
+  /users:
+    get:
+      summary: Daftar Pengguna Sistem
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar user
+    post:
+      summary: Tambah Pengguna Baru
+      tags:
+        - Master Data
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - email
+                - password
+                - full_name
+                - role
+              properties:
+                username:
+                  type: string
+                  example: spv_assembly
+                email:
+                  type: string
+                  format: email
+                  example: spv.assembly@pms.local
+                password:
+                  type: string
+                  example: password123
+                full_name:
+                  type: string
+                  example: Ahmad Junaedi (SPV)
+                role:
+                  type: string
+                  enum: [ADMIN, OPERATOR, SUPERVISOR, MANAGER]
+                  example: SUPERVISOR
+            examples:
+              User Baru:
+                value:
+                  username: spv_assembly
+                  email: spv.assembly@pms.local
+                  password: password123
+                  full_name: Ahmad Junaedi (SPV)
+                  role: SUPERVISOR
+      responses:
+        '201':
+          description: User berhasil dibuat
+
+  /notifications:
+    get:
+      summary: Daftar Notifikasi Pengguna
+      tags:
+        - Notifikasi & Audit
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: isRead
+          in: query
+          required: false
+          schema:
+            type: boolean
+            example: false
+      responses:
+        '200':
+          description: Daftar notifikasi
+
+  /notifications/{id}/read:
+    put:
+      summary: Tandai Notifikasi Dibaca
+      tags:
+        - Notifikasi & Audit
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Notifikasi telah ditandai dibaca
+
+  /activity-logs:
+    get:
+      summary: Audit Trail Log Aktivitas
+      description: Mengambil rekaman audit log tindakan penting seluruh user sistem (Admin/Supervisor).
+      tags:
+        - Notifikasi & Audit
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: module
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [AUTH, MESIN, PRODUKSI, DOWNTIME, TARGET, USER]
+            example: PRODUKSI
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Riwayat aktivitas sistem
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Masukkan token JWT hasil login (/auth/login).

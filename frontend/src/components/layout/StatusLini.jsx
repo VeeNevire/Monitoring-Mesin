@@ -1,16 +1,22 @@
 import Lampu from '../Lampu';
+import { isMesinJalan, isMesinBerhenti, isMesinMaintenance, isMesinIdle } from '../andon';
 
-// Ringkasan status lini di bar atas: jumlah mesin per warna andon.
+// Ringkasan status mesin di bar atas: jumlah mesin per warna andon.
 export default function StatusLini({ daftarMesin = [] }) {
-  const hitung = (s) => daftarMesin.filter((m) => m.status === s).length;
+  const jalan = daftarMesin.filter((m) => isMesinJalan(m.status)).length;
+  const berhenti = daftarMesin.filter((m) => isMesinBerhenti(m.status)).length;
+  const perhatian = daftarMesin.filter((m) => isMesinMaintenance(m.status) || isMesinIdle(m.status)).length;
+
   const butir = [
-    ['hijau', hitung('jalan'), 'jalan'],
-    ['merah', hitung('berhenti'), 'berhenti'],
-    ['kuning', hitung('maintenance'), 'maintenance'],
+    ['hijau', jalan, 'jalan'],
+    ['merah', berhenti, 'berhenti'],
+    ['kuning', perhatian, 'idle/maint'],
   ];
+
   if (!daftarMesin.length) return null;
+
   return (
-    <p className="angka hidden h-10 items-center gap-4 rounded-xl border border-garis bg-putih px-3.5 text-[12px] md:flex" aria-label="Status lini">
+    <p className="angka hidden h-10 items-center gap-4 rounded-xl border border-garis bg-putih px-3.5 text-[12px] md:flex" aria-label="Status mesin">
       {butir.map(([warna, n, label]) => (
         <span key={label} className="flex items-center gap-1.5">
           <Lampu tingkat={warna} />
