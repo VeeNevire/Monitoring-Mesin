@@ -1,0 +1,764 @@
+{
+  "info": {
+    "name": "Production Monitoring System API",
+    "_postman_id": "a953e1db-b27e-4f38-96a2-6eb622619792",
+    "description": "Postman Collection lengkap untuk testing seluruh endpoint backend Production Monitoring System dengan pre-filled inputs, auth scripts, dan environments.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('token', json.data.token);",
+                  "        console.log('Token saved to collection variable:', json.data.token);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login (Operator)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('token', json.data.token);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"operator\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login (Supervisor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('token', json.data.token);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"supervisor\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Profile Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Mesin",
+      "item": [
+        {
+          "name": "List Mesin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mesin?status=RUNNING&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["mesin"],
+              "query": [
+                { "key": "status", "value": "RUNNING" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail Mesin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mesin/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["mesin", "1"]
+            }
+          }
+        },
+        {
+          "name": "Create Mesin (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MCH-005\",\n  \"name\": \"Laser Cutting 4000W\",\n  \"production_line_id\": 1,\n  \"status\": \"IDLE\",\n  \"capacity_per_hour\": 110\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/mesin",
+              "host": ["{{baseUrl}}"],
+              "path": ["mesin"]
+            }
+          }
+        },
+        {
+          "name": "Update Mesin",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Laser Cutting 4000W (High-Speed)\",\n  \"status\": \"RUNNING\",\n  \"capacity_per_hour\": 130\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/mesin/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["mesin", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Mesin",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mesin/5",
+              "host": ["{{baseUrl}}"],
+              "path": ["mesin", "5"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Produksi",
+      "item": [
+        {
+          "name": "List Produksi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produksi?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail Produksi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produksi/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi", "1"]
+            }
+          }
+        },
+        {
+          "name": "Input Produksi (Operator)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mesin_id\": 1,\n  \"product_id\": 1,\n  \"shift_id\": 1,\n  \"production_date\": \"2026-11-22\",\n  \"good_quantity\": 485,\n  \"reject_quantity\": 15,\n  \"total_quantity\": 500,\n  \"notes\": \"Produksi batch pagi lancar, reject akibat gerinda plat\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/produksi",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi"]
+            }
+          }
+        },
+        {
+          "name": "Update Produksi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"good_quantity\": 490,\n  \"reject_quantity\": 10,\n  \"total_quantity\": 500,\n  \"notes\": \"Koreksi re-sortir produk reject\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/produksi/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi", "1"]
+            }
+          }
+        },
+        {
+          "name": "Verify Produksi (Supervisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"VERIFIED\",\n  \"notes\": \"Sample visual test passed OK\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/produksi/1/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi", "1", "verify"]
+            }
+          }
+        },
+        {
+          "name": "Delete Produksi",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produksi/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["produksi", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Downtime",
+      "item": [
+        {
+          "name": "List Downtime",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/downtime?status=OPEN&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime"],
+              "query": [
+                { "key": "status", "value": "OPEN" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail Downtime",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/downtime/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime", "1"]
+            }
+          }
+        },
+        {
+          "name": "Catat Mesin Berhenti (Downtime)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mesin_id\": 1,\n  \"reason_id\": 1,\n  \"shift_id\": 1,\n  \"start_time\": \"2026-11-22T08:30:00.000Z\",\n  \"action_taken\": \"Tekanan oli hidrolik turun drastis, memanggil teknisi\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/downtime",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime"]
+            }
+          }
+        },
+        {
+          "name": "Selesaikan Downtime (Resolve)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"end_time\": \"2026-11-22T09:15:00.000Z\",\n  \"action_taken\": \"Penggantian filter oli dan pipa tekanan tinggi hidrolik\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/downtime/1/resolve",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime", "1", "resolve"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Target Produksi",
+      "item": [
+        {
+          "name": "List Targets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/targets?targetDate=2026-11-22",
+              "host": ["{{baseUrl}}"],
+              "path": ["targets"],
+              "query": [
+                { "key": "targetDate", "value": "2026-11-22" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Target (Supervisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mesin_id\": 1,\n  \"product_id\": 1,\n  \"shift_id\": 1,\n  \"target_date\": \"2026-11-25\",\n  \"target_quantity\": 1200\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/targets",
+              "host": ["{{baseUrl}}"],
+              "path": ["targets"]
+            }
+          }
+        },
+        {
+          "name": "Update Target",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_quantity\": 1300\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/targets/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["targets", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Target",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/targets/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["targets", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Dashboard & Laporan",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard"]
+            }
+          }
+        },
+        {
+          "name": "Laporan Produksi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/production?startDate=2026-11-01&endDate=2026-11-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "production"],
+              "query": [
+                { "key": "startDate", "value": "2026-11-01" },
+                { "key": "endDate", "value": "2026-11-30" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Laporan Downtime (Pareto)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/downtime?startDate=2026-11-01&endDate=2026-11-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "downtime"],
+              "query": [
+                { "key": "startDate", "value": "2026-11-01" },
+                { "key": "endDate", "value": "2026-11-30" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Laporan OEE Mesin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/oee?startDate=2026-11-01&endDate=2026-11-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "oee"],
+              "query": [
+                { "key": "startDate", "value": "2026-11-01" },
+                { "key": "endDate", "value": "2026-11-30" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Master Data",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            }
+          }
+        },
+        {
+          "name": "Create User (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"operator2\",\n  \"email\": \"operator2@pms.local\",\n  \"password\": \"password123\",\n  \"full_name\": \"Dimas Setiawan\",\n  \"role\": \"OPERATOR\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            }
+          }
+        },
+        {
+          "name": "List Production Lines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/production-lines",
+              "host": ["{{baseUrl}}"],
+              "path": ["production-lines"]
+            }
+          }
+        },
+        {
+          "name": "Create Production Line",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"line_code\": \"LINE-D\",\n  \"name\": \"Final Packaging & Palletizing Line\",\n  \"description\": \"Area pengepakan akhir dan pallet otomatis\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/production-lines",
+              "host": ["{{baseUrl}}"],
+              "path": ["production-lines"]
+            }
+          }
+        },
+        {
+          "name": "List Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            }
+          }
+        },
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PRD-ROOF-04\",\n  \"name\": \"Sunroof Reinforced Frame\",\n  \"cycle_time\": 5.2,\n  \"description\": \"Baja cetak anti-korosi\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            }
+          }
+        },
+        {
+          "name": "List Shifts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/shifts",
+              "host": ["{{baseUrl}}"],
+              "path": ["shifts"]
+            }
+          }
+        },
+        {
+          "name": "Create Shift",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shift Overtime (Sabtu)\",\n  \"start_time\": \"08:00\",\n  \"end_time\": \"14:00\",\n  \"planned_duration_minutes\": 360\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/shifts",
+              "host": ["{{baseUrl}}"],
+              "path": ["shifts"]
+            }
+          }
+        },
+        {
+          "name": "List Downtime Reasons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/downtime-reasons",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime-reasons"]
+            }
+          }
+        },
+        {
+          "name": "Create Downtime Reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POW-001\",\n  \"category\": \"Utilities Failure\",\n  \"description\": \"Pemadaman suplai daya listrik utama PLN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/downtime-reasons",
+              "host": ["{{baseUrl}}"],
+              "path": ["downtime-reasons"]
+            }
+          }
+        },
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/1/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "1", "read"]
+            }
+          }
+        },
+        {
+          "name": "List Activity Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/activity-logs?limit=20&page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["activity-logs"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                { "key": "page", "value": "1" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

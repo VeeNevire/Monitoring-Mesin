@@ -4,13 +4,22 @@ import { motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { ChevronLeft, ChevronRight, Flame, Hammer, PaintBucket } from 'lucide-react';
 import usePolling from '../../hooks/usePolling';
 import { getDowntime, getMesin, getOEE } from '../../services/api';
+import { ambilToken } from '../../utils/sesi';
+import { mesin as mockMesin, oee as mockOee, downtime as mockDowntime } from '../../mock/data';
 import BadgeStatus from '../BadgeStatus';
 import Lampu from '../Lampu';
 import { klasifikasiOEE, persen } from '../../utils/oee';
 
 async function muatLini() {
-  const [mesin, oee, downtime] = await Promise.all([getMesin(), getOEE(), getDowntime()]);
-  return { mesin, oee, downtime, waktu: new Date() };
+  if (!ambilToken()) {
+    return { mesin: mockMesin, oee: mockOee, downtime: mockDowntime, waktu: new Date() };
+  }
+  try {
+    const [mesin, oee, downtime] = await Promise.all([getMesin(), getOEE(), getDowntime()]);
+    return { mesin, oee, downtime, waktu: new Date() };
+  } catch {
+    return { mesin: mockMesin, oee: mockOee, downtime: mockDowntime, waktu: new Date() };
+  }
 }
 
 const IKON = { PRS: Hammer, WLD: Flame, PNT: PaintBucket };
@@ -35,7 +44,7 @@ export default function KondisiLini() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 id="judul-lini" className="text-h2 font-extrabold font-stretch-semi-expanded">
-            Kondisi lini saat ini
+            Kondisi mesin saat ini
           </h2>
           <p className="mt-2 text-tinta-2">Data contoh, diperbarui otomatis setiap 15 detik.</p>
         </div>
@@ -56,13 +65,13 @@ export default function KondisiLini() {
             Muat ulang
           </button>
         </div>
-      ) : data.mesin.length === 0 ? (
+      ) : !data || !data.mesin?.length ? (
         <p className="mt-8 rounded-kartu bg-abu p-6 text-tinta-2">Belum ada mesin terdaftar. Tambahkan mesin dari dashboard.</p>
       ) : (
         <>
           <ul ref={wadah} className="tanpa-scrollbar -mx-4 mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8">
             {data.mesin.map((m) => (
-              <KartuMesin key={m.id} mesin={m} oee={data.oee.per_mesin.find((o) => o.mesin_id === m.id)} downtime={data.downtime.find((d) => d.mesin_id === m.id && d.selesai === null)} />
+              <KartuMesin key={m.id} mesin={m} oee={data.oee?.per_mesin?.find((o) => o.mesin_id === m.id)} downtime={data.downtime?.find((d) => d.mesin_id === m.id && d.selesai === null)} />
             ))}
           </ul>
 
@@ -90,7 +99,7 @@ function KartuMesin({ mesin, oee, downtime }) {
   return (
     <li className={`flex w-[85%] shrink-0 snap-start flex-col rounded-kartu p-6 sm:w-[22rem] ${downtime ? 'bg-andon-merah/[0.07] ring-1 ring-andon-merah/25' : 'bg-abu'}`}>
       <div className="flex items-center justify-between gap-3 text-kecil text-tinta-2">
-        <span>{mesin.lini}</span>
+        <span>{mesin.nama}</span>
         <span className="angka">{mesin.kode}</span>
       </div>
       <div className="mt-4">

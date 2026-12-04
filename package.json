@@ -1,0 +1,11 @@
+{
+  "name": "monitoring-mesin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root scripts to run Backend & Frontend together",
+  "scripts": {
+    "dev": "node dev.js",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test"
+  }
+}

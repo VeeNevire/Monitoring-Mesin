@@ -5,14 +5,27 @@ import { Download } from 'lucide-react';
 import { toast } from 'sonner';
 import usePolling from '../../hooks/usePolling';
 import { getDowntime, getOEE, getRingkasan } from '../../services/api';
+import { ambilToken } from '../../utils/sesi';
+import { produksiRingkasan as mockRingkasan, downtime as mockDowntime, oee as mockOee } from '../../mock/data';
 import { angka } from '../../utils/oee';
 
-const muatRingkasan = () => getRingkasan(dayjs().format('YYYY-MM-DD'), 1);
+const muatRingkasan = async () => {
+  if (!ambilToken()) return mockRingkasan;
+  try {
+    return await getRingkasan(dayjs().format('YYYY-MM-DD'), 1);
+  } catch {
+    return mockRingkasan;
+  }
+};
 const WARNA_BATANG = '#1f5bd8';
 const fmtTanggal = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 async function unduhRekap(produksi) {
-  const [XLSX, downtime, oee] = await Promise.all([import('xlsx'), getDowntime(), getOEE()]);
+  const [XLSX, downtime, oee] = await Promise.all([
+    import('xlsx'),
+    ambilToken() ? getDowntime().catch(() => mockDowntime) : Promise.resolve(mockDowntime),
+    ambilToken() ? getOEE().catch(() => mockOee) : Promise.resolve(mockOee),
+  ]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(
     wb,
@@ -85,7 +98,7 @@ export default function CuplikanDashboard() {
                 Muat ulang
               </button>
             </div>
-          ) : data.length === 0 ? (
+          ) : !data || data.length === 0 ? (
             <p className="py-10 text-tinta-2">Belum ada output tercatat hari ini. Data muncul setelah operator mencatat jam pertama.</p>
           ) : (
             <Isi data={data} tampilan={tampilan} setTampilan={setTampilan} onUnduh={unduh} mengunduh={mengunduh} />

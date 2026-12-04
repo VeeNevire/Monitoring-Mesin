@@ -6,6 +6,8 @@ import TitikInspeksi from './TitikInspeksi';
 import KartuKendali from './KartuKendali';
 import { reducer, bentukAwal, DURASI_TICK_MS, KOMPONEN, tingkatKomponen } from './simulasi';
 import { getMesin, getSensor } from '../../services/api';
+import { ambilToken } from '../../utils/sesi';
+import { mesin as mockMesin } from '../../mock/data';
 import { angka } from '../../utils/oee';
 
 const ID_PRESS = [1, 2];
@@ -14,7 +16,8 @@ const MODUL = ['Status mesin', 'Output dan reject', 'Downtime', 'Target shift', 
 const AWAL_PANEL = 0.19;
 
 async function muatPress() {
-  const [daftarMesin, ...sensor] = await Promise.all([getMesin(), ...ID_PRESS.map(getSensor)]);
+  const daftarMesin = ambilToken() ? await getMesin().catch(() => mockMesin) : mockMesin;
+  const sensor = ID_PRESS.map(getSensor);
   return ID_PRESS.map((id, i) => bentukAwal(daftarMesin.find((m) => m.id === id), sensor[i]));
 }
 
